@@ -307,3 +307,12 @@ def agent_chat(data: AgentRequest, user: User = Depends(get_current_user)):
     check_and_increment_calls(user.id)
     answer = ask_agent(data.question, user.id)
     return {"answer": answer}
+
+@app.get("/me")
+def get_me(user: User = Depends(get_current_user)):
+    return {
+        "email": user.email,
+        "daily_calls": user.daily_calls,
+        "daily_limit": 20,
+        "calls_remaining": max(0, 20 - user.daily_calls)
+    }    
