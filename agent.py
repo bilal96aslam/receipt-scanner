@@ -95,24 +95,24 @@ def run_tool(tool_name: str, user_id: int, tool_args: dict = {}) -> str:
     return f"Unknown tool: {tool_name}"
 
 
-def ask_agent(question: str, user_id: int) -> str:
-    contents = [types.Content(role="user", parts=[types.Part(text=question)])]
-
+def ask_agent(question: str, user_id: int, history: list = None) -> tuple[str, list]:
+    if history is None:
+        history = []
+    
+    contents = history + [types.Content(role="user", parts=[types.Part(text=question)])]
+    
     for _ in range(5):
         response = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=contents,
             config=types.GenerateContentConfig(tools=tools)
         )
-
         candidate = response.candidates[0]
         part = candidate.content.parts[0]
-
         if part.function_call:
             tool_name = part.function_call.name
             tool_args = dict(part.function_call.args) if part.function_call.args else {}
             tool_result = run_tool(tool_name, user_id, tool_args)
-
             contents.append(types.Content(role="model", parts=[part]))
             contents.append(types.Content(role="user", parts=[
                 types.Part(function_response=types.FunctionResponse(
@@ -121,6 +121,7 @@ def ask_agent(question: str, user_id: int) -> str:
                 ))
             ]))
         else:
-            return part.text
-
-    return "Could not complete the request after multiple steps."
+            contents.append(types.Content(role="model", parts=[part]))
+            return part.text, contents
+    
+    return "Could not complete the request after multiple steps.", contents

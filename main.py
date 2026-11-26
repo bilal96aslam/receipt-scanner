@@ -219,6 +219,9 @@ class ConfirmReceipt(BaseModel):
     needs_review: bool = False
     review_reason: str | None = None
 
+class AgentRequest(BaseModel):
+    question: str
+    history: list = []
 
 @app.post("/receipts")
 def confirm_receipt(data: ConfirmReceipt, user: User = Depends(get_current_user)):
@@ -302,12 +305,27 @@ def login(data: AuthRequest):
 
         return {"token": create_token(user.id)}    
 
-
 @app.post("/agent")
 def agent_chat(data: AgentRequest, user: User = Depends(get_current_user)):
     check_and_increment_calls(user.id)
-    answer = ask_agent(data.question, user.id)
-    return {"answer": answer}
+    
+    # convert history dicts back to Content objects
+    contents = []
+    for item in data.history:
+        role = item.get("role")
+        text = item.get("text", "")
+        contents.append(types.Content(role=role, parts=[types.Part(text=text)]))
+    
+    answer, updated_contents = ask_agent(data.question, user.id, contents)
+    
+    # convert Content objects back to serializable dicts
+    history_out = []
+    for c in updated_contents:
+        for p in c.parts:
+            if hasattr(p, "text") and p.text:
+                history_out.append({"role": c.role, "text": p.text})
+    
+    return {"answer": answer, "history": history_out}
 
 @app.get("/me")
 def get_me(user: User = Depends(get_current_user)):
