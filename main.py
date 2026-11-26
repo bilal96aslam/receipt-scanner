@@ -19,7 +19,7 @@ import httpx
 from database import engine, init_db, Receipt, ScanLog, User, utc_now
 from agent import ask_agent
 from datetime import datetime, date
-from sqlalchemy import text
+
 
 N8N_WEBHOOK_URL = os.getenv("N8N_WEBHOOK_URL")
 
@@ -317,17 +317,3 @@ def get_me(user: User = Depends(get_current_user)):
         "daily_limit": 20,
         "calls_remaining": max(0, 20 - user.daily_calls)
     }    
-
-@app.post("/migrate")
-def migrate():
-    with engine.connect() as conn:
-        try:
-            conn.execute(text("ALTER TABLE user ADD COLUMN daily_calls INTEGER DEFAULT 0"))
-        except:
-            pass
-        try:
-            conn.execute(text("ALTER TABLE user ADD COLUMN last_call_date DATE"))
-        except:
-            pass
-        conn.commit()
-    return {"status": "migration done"}
