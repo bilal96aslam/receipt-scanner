@@ -18,6 +18,7 @@ import io as io_module
 import httpx
 from database import engine, init_db, Receipt, ScanLog, User, utc_now
 from agent import ask_agent
+from datetime import datetime, date
 
 N8N_WEBHOOK_URL = os.getenv("N8N_WEBHOOK_URL")
 
@@ -139,6 +140,20 @@ async def extract_with_retry(uploaded):
                 if attempt < ATTEMPTS_PER_MODEL:
                     await asyncio.sleep(2 ** attempt)
     raise last_error
+
+
+def check_and_increment_calls(user_id: int):
+    with Session(engine) as session:
+        user = session.get(User, user_id)
+        today = date.today()
+        if user.last_call_date != today:
+            user.daily_calls = 0
+            user.last_call_date = today
+        if user.daily_calls >= 20:
+            raise HTTPException(status_code=429, detail="Daily limit of 20 agent calls reached. Try again tomorrow.")
+        user.daily_calls += 1
+        session.add(user)
+        session.commit()    
 
 
 @app.on_event("startup")

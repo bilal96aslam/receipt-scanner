@@ -1,6 +1,7 @@
 from sqlmodel import SQLModel, Field, create_engine
 from datetime import datetime, timezone
 from typing import Optional
+from datetime import date
 
 
 def utc_now():
@@ -13,7 +14,7 @@ class User(SQLModel, table=True):
     password_hash: str
     created_at: datetime = Field(default_factory=utc_now)
     daily_calls: int = 0
-    calls_reset_at: datetime = Field(default_factory=utc_now)
+    last_call_date: date | None = Field(default=None)
 
 
 class Receipt(SQLModel, table=True):
