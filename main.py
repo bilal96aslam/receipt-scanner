@@ -33,7 +33,7 @@ client = genai.Client(
     http_options=types.HttpOptions(timeout=60000),
 )
 
- MODELS = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite"]
+MODELS = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite"]
 # MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
 ATTEMPTS_PER_MODEL = 2
 RETRYABLE_CODES = {500, 503, 504}
