@@ -126,7 +126,6 @@ def check_receipt(data: ReceiptData):
     return reasons
     return reasons
 
-
 async def extract_with_retry(image_bytes: bytes, mime_type: str):
     b64 = base64.b64encode(image_bytes).decode()
     payload = {
@@ -136,21 +135,27 @@ async def extract_with_retry(image_bytes: bytes, mime_type: str):
                 "role": "user",
                 "content": [
                     {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:{mime_type};base64,{b64}"}
-                    },
-                    {
                         "type": "text",
                         "text": "Extract vendor name, date, and total amount from this receipt. Return only JSON with keys: vendor, date (YYYY-MM-DD format), total (number only, no currency symbol)"
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:{mime_type};base64,{b64}"
+                        }
                     }
                 ]
             }
-        ]
+        ],
+        "temperature": 0
     }
-    async with httpx.AsyncClient(timeout=60) as client:
-        response = await client.post(
+    async with httpx.AsyncClient(timeout=60) as http:
+        response = await http.post(
             "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {os.getenv('GROQ_API_KEY')}"},
+            headers={
+                "Authorization": f"Bearer {os.getenv('GROQ_API_KEY')}",
+                "Content-Type": "application/json"
+            },
             json=payload
         )
         response.raise_for_status()
@@ -165,37 +170,6 @@ async def extract_with_retry(image_bytes: bytes, mime_type: str):
             date=str(data["date"]),
             total=float(str(data["total"]).replace(",", ".").replace("$", "").strip())
         )
-    last_error = None
-    for model in MODELS:
-        for attempt in range(1, ATTEMPTS_PER_MODEL + 1):
-            try:
-                response = client.models.generate_content(
-                    model=model,
-                    contents=[
-                        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                        "Extract the vendor name, the transaction date, and the total amount from this receipt. "
-                        "Read the date character by character — do not guess based on typical formats. "
-                        "Return the date as YYYY-MM-DD."
-                    ],
-                    config={
-                        "response_mime_type": "application/json",
-                        "response_schema": ReceiptData,
-                    },
-                )
-                return response.parsed
-            except Exception as e:
-                last_error = e
-                code = getattr(e, "code", None)
-                if code == 429:
-                    print(f"{model} quota exhausted, switching model")
-                    break
-                if code not in RETRYABLE_CODES:
-                    raise
-                print(f"{model} attempt {attempt} failed (code {code})")
-                if attempt < ATTEMPTS_PER_MODEL:
-                    await asyncio.sleep(2 ** attempt)
-    raise last_error
-
 
 def check_and_increment_calls(user_id: int):
     with Session(engine) as session:
