@@ -21,7 +21,7 @@ import httpx
 from database import engine, init_db, Receipt, ScanLog, User, utc_now
 from agent import ask_agent
 from datetime import datetime, date
-
+import base64
 
 N8N_WEBHOOK_URL = os.getenv("N8N_WEBHOOK_URL")
 
