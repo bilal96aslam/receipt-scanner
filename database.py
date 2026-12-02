@@ -2,7 +2,7 @@ from sqlmodel import SQLModel, Field, create_engine
 from datetime import datetime, timezone
 from typing import Optional
 from datetime import date
-
+import os
 
 def utc_now():
     return datetime.now(timezone.utc)
@@ -36,8 +36,8 @@ class ScanLog(SQLModel, table=True):
     duration_seconds: float
     created_at: datetime = Field(default_factory=utc_now)
 
-
-engine = create_engine("sqlite:///receipts.db")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///receipts.db")
+engine = create_engine(DATABASE_URL)
 
 
 def init_db():
