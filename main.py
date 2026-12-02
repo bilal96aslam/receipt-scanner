@@ -130,7 +130,7 @@ def check_receipt(data: ReceiptData):
 async def extract_with_retry(image_bytes: bytes, mime_type: str):
     b64 = base64.b64encode(image_bytes).decode()
     payload = {
-        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "model": "llama-3.2-90b-vision-preview",
         "messages": [
             {
                 "role": "user",
