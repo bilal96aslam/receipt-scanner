@@ -158,7 +158,8 @@ async def extract_with_retry(image_bytes: bytes, mime_type: str):
             },
             json=payload
         )
-        response.raise_for_status()
+        if response.status_code != 200:
+            raise ValueError(f"Groq error: {response.text}")
         import json, re
         text = response.json()["choices"][0]["message"]["content"]
         match = re.search(r'\{.*\}', text, re.DOTALL)
