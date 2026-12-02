@@ -34,7 +34,6 @@ client = genai.Client(
 )
 
 MODELS = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite"]
-# MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
 ATTEMPTS_PER_MODEL = 2
 RETRYABLE_CODES = {500, 503, 504}
 PLACEHOLDERS = {"", "n/a", "na", "none", "unknown", "null", "-"}
@@ -129,6 +128,43 @@ def check_receipt(data: ReceiptData):
 
 
 async def extract_with_retry(image_bytes: bytes, mime_type: str):
+    b64 = base64.b64encode(image_bytes).decode()
+    payload = {
+        "model": "meta-llama/llama-4-scout-17b-16e-instruct",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:{mime_type};base64,{b64}"}
+                    },
+                    {
+                        "type": "text",
+                        "text": "Extract vendor name, date, and total amount from this receipt. Return only JSON with keys: vendor, date (YYYY-MM-DD format), total (number only, no currency symbol)"
+                    }
+                ]
+            }
+        ]
+    }
+    async with httpx.AsyncClient(timeout=60) as client:
+        response = await client.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {os.getenv('GROQ_API_KEY')}"},
+            json=payload
+        )
+        response.raise_for_status()
+        import json, re
+        text = response.json()["choices"][0]["message"]["content"]
+        match = re.search(r'\{.*\}', text, re.DOTALL)
+        if not match:
+            raise ValueError("No JSON found in response")
+        data = json.loads(match.group())
+        return ReceiptData(
+            vendor=str(data["vendor"]),
+            date=str(data["date"]),
+            total=float(str(data["total"]).replace(",", ".").replace("$", "").strip())
+        )
     last_error = None
     for model in MODELS:
         for attempt in range(1, ATTEMPTS_PER_MODEL + 1):
