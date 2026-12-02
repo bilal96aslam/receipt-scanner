@@ -33,7 +33,8 @@ client = genai.Client(
     http_options=types.HttpOptions(timeout=60000),
 )
 
-MODELS = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite"]
+ MODELS = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite"]
+# MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
 ATTEMPTS_PER_MODEL = 2
 RETRYABLE_CODES = {500, 503, 504}
 PLACEHOLDERS = {"", "n/a", "na", "none", "unknown", "null", "-"}
@@ -127,7 +128,7 @@ def check_receipt(data: ReceiptData):
     return reasons
 
 
-async def extract_with_retry(uploaded):
+async def extract_with_retry(image_bytes: bytes, mime_type: str):
     last_error = None
     for model in MODELS:
         for attempt in range(1, ATTEMPTS_PER_MODEL + 1):
@@ -135,7 +136,7 @@ async def extract_with_retry(uploaded):
                 response = client.models.generate_content(
                     model=model,
                     contents=[
-                        uploaded,
+                        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
                         "Extract the vendor name, the transaction date, and the total amount from this receipt. "
                         "Read the date character by character — do not guess based on typical formats. "
                         "Return the date as YYYY-MM-DD."
@@ -145,10 +146,7 @@ async def extract_with_retry(uploaded):
                         "response_schema": ReceiptData,
                     },
                 )
-                raw = json.loads(response.text)
-                if "total" in raw:
-                    raw["total"] = clean_total(raw["total"])
-                return ReceiptData(**raw)
+                return response.parsed
             except Exception as e:
                 last_error = e
                 code = getattr(e, "code", None)
@@ -196,12 +194,7 @@ async def scan_receipt(file: UploadFile = File(...), user: User = Depends(get_cu
     try:
         image_bytes = await file.read()
 
-        uploaded = client.files.upload(
-            file=io.BytesIO(image_bytes),
-            config={"mime_type": file.content_type},
-        )
-
-        result = await extract_with_retry(uploaded)
+        result = await extract_with_retry(image_bytes, file.content_type)
 
         if result is None:
             raise ValueError("AI reply did not match the expected format")
