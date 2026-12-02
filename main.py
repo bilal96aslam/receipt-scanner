@@ -10,6 +10,8 @@ from typing import Optional
 import asyncio
 import os
 import io
+import json
+import re
 import time
 from sqlmodel import Session, select
 from fastapi.responses import StreamingResponse
@@ -44,6 +46,21 @@ class ReceiptData(BaseModel):
     vendor: str
     date: str
     total: float
+
+
+def clean_total(value) -> float:
+    """Coerce Gemini's raw total (sometimes '$31,24', '1,234.56', etc.) into a float."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    cleaned = re.sub(r"[^0-9.,\-]", "", str(value)).strip()
+    if "," in cleaned and "." in cleaned:
+        cleaned = cleaned.replace(",", "")
+    elif "," in cleaned:
+        if re.search(r",\d{1,2}$", cleaned):
+            cleaned = cleaned.replace(",", ".")
+        else:
+            cleaned = cleaned.replace(",", "")
+    return float(cleaned)
 
 class AuthRequest(BaseModel):
     email: str
@@ -128,7 +145,10 @@ async def extract_with_retry(uploaded):
                         "response_schema": ReceiptData,
                     },
                 )
-                return response.parsed
+                raw = json.loads(response.text)
+                if "total" in raw:
+                    raw["total"] = clean_total(raw["total"])
+                return ReceiptData(**raw)
             except Exception as e:
                 last_error = e
                 code = getattr(e, "code", None)
