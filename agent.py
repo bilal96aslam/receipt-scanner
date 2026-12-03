@@ -64,6 +64,11 @@ tools = [
     ])
 ]
 
+def sanitize_input(value: str, max_length: int = 100) -> str:
+    cleaned = value.strip()[:max_length]
+    for char in [";", "'", '"', "--", "/*", "*/", "\\", "\x00"]:
+        cleaned = cleaned.replace(char, "")
+    return cleaned
 
 def run_tool(tool_name: str, user_id: int, tool_args: dict = {}) -> str:
     try:
@@ -89,7 +94,7 @@ def run_tool(tool_name: str, user_id: int, tool_args: dict = {}) -> str:
                 lines = [f"{r.vendor} on {r.date}: ${r.total}" for r in receipts]
                 return "\n".join(lines)
         if tool_name == "search_receipts":
-            keyword = tool_args.get("keyword", "")
+            keyword = sanitize_input(tool_args.get("keyword", ""))
             with Session(engine) as session:
                 receipts = session.exec(
                     select(Receipt).where(
