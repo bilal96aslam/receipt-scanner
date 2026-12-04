@@ -114,7 +114,8 @@ def run_tool(tool_name: str, user_id: int, tool_args: dict = {}) -> str:
 def ask_agent(question: str, user_id: int, history: list = None) -> tuple[str, list]:
     if history is None:
         history = []
-    contents = history + [types.Content(role="user", parts=[types.Part(text=question)])]
+    contents = history + [types.Content(role="user", parts=[types.Part(text=question)])]    
+    contents = trim_history(contents)
     for _ in range(5):
         try:
             response = client.models.generate_content(
@@ -148,3 +149,8 @@ def ask_agent(question: str, user_id: int, history: list = None) -> tuple[str, l
             contents.append(types.Content(role="model", parts=[part]))
             return part.text, contents
     return "Could not complete the request after multiple steps.", contents
+
+def trim_history(contents: list, max_turns: int = 20) -> list:
+    if len(contents) <= max_turns:
+        return contents
+    return contents[-max_turns:]
